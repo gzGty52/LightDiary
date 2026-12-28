@@ -15,7 +15,7 @@ for header in ('usr/themes/LightDiary/index.php', 'usr/plugins/FilmDiary/Plugin.
 
 files = subprocess.check_output([
     'git', 'ls-files', '-z', '--', 'LICENSE', 'CHANGELOG.md', 'README.md',
-    'docs/home.png', 'docs/wish.png', 'docs/year.png',
+    'docs/guide.md', 'docs/development.md', 'docs/desktop-*.jpg', 'docs/mobile-*.jpg',
     'usr/themes/LightDiary', 'usr/plugins/FilmDiary'
 ]).decode().split('\0')[:-1]
 if 'LICENSE' not in files or 'README.md' not in files:
