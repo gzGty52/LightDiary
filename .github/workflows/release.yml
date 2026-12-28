@@ -1,0 +1,83 @@
+name: Publish LightDiary
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    if: github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Fetch the tagged source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git config --global credential.https://github.com.helper '!gh auth git-credential'
+          git clone --quiet --depth 1 --branch "$TAG" "$GITHUB_SERVER_URL/$GH_REPO.git" .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Build and verify the installation package
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          python3 .github/package.py "$version"
+          archive="LightDiary-Typecho-$version.zip"
+          (cd dist && sha256sum -c "$archive.sha256" && unzip -tq "$archive")
+          {
+            echo '下载下方的 `'"$archive"'`，解压后将 `usr/plugins/FilmDiary` 和 `usr/themes/LightDiary` 复制到 Typecho 对应目录。请先启用插件，再启用主题。'
+            echo
+            awk -v heading="## $version" '/^## / {active=($0==heading)} active' CHANGELOG.md
+            echo '### SHA-256'
+            echo
+            echo '    '"$(cat "dist/$archive.sha256")"
+          } > "$RUNNER_TEMP/notes.md"
+
+      - name: Publish and download both release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="LightDiary-Typecho-${TAG#v}.zip"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" "dist/$archive" "dist/$archive.sha256" \
+              --verify-tag --title "LightDiary $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          test "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = false
+          gh release download "$TAG" -p "$archive" -p "$archive.sha256" -D "$RUNNER_TEMP/verify"
+          cmp "dist/$archive.sha256" "$RUNNER_TEMP/verify/$archive.sha256"
+          (cd "$RUNNER_TEMP/verify" && sha256sum -c "$archive.sha256")
+          gh release view "$TAG" --json url --jq '.url' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the verified checksum on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          file="LightDiary-Typecho-${TAG#v}.zip.sha256"
+          cp "dist/$file" "$RUNNER_TEMP/$file"
+          git fetch origin "refs/heads/$BRANCH" --depth 1
+          git switch --detach FETCH_HEAD
+          mkdir -p checksums
+          if test -f "checksums/$file"; then
+            cmp "checksums/$file" "$RUNNER_TEMP/$file"
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/$file" "checksums/$file"
+          git add -f -- "checksums/$file"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Record verified SHA-256 for $TAG"
+          git push origin "HEAD:refs/heads/$BRANCH"

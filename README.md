@@ -10,16 +10,18 @@
 
 图中影片和海报仅用于界面演示。安装后片库为空，已有文章保留。
 
+[下载安装包](https://github.com/gzGty52/LightDiary/releases/latest) · [更新记录](CHANGELOG.md) · [许可证](LICENSE)
+
 ## 安装前准备
 
 - 已验证 Typecho 1.3.0、PHP 8.2、SQLite 和 MySQL 8.0.46。数据库需要建表权限。
 - 在线导入需要 PHP cURL，海报缓存需要 GD 和可写的 `usr/uploads`。通过后台保存 API 凭据需要 Sodium。手动录入无需 TMDB 凭据。
-- 下载对应版本的安装包或仓库源码。解压后只需复制下面的两个子目录。请勿把测试脚本和整个开发仓库放到网站根目录。
+- 在 Releases 的 Assets 中选择 `LightDiary-Typecho-版本号.zip`。同名的 `.sha256` 文件可用于核对下载内容。解压后只需复制下面的两个子目录。请勿把测试脚本和整个开发仓库放到网站根目录。
 
 ## 安装和启用
 
 1. 备份 Typecho 数据库、上传目录及旧主题配置。先在副本上安装，确认原有文章链接、图片、权限和短代码。
-2. 本版包含 LightDiary 0.3.3 和 FilmDiary 0.3.3。将 `usr/plugins/FilmDiary` 和 `usr/themes/LightDiary` 分别复制到 Typecho 根目录下的同名路径。保留现有的其他插件、主题及配置。
+2. 本版包含 LightDiary 0.3.4 和 FilmDiary 0.3.4。将 `usr/plugins/FilmDiary` 和 `usr/themes/LightDiary` 分别复制到 Typecho 根目录下的同名路径。保留现有的其他插件、主题及配置。
 3. 在后台的插件管理页启用 FilmDiary，然后在外观中启用 LightDiary。站名沿用 Typecho 站点标题。在「控制台 → 外观 → 设置外观」中填写 ICP 备案号，通过「页脚备案信息」选择显示或隐藏并保存。隐藏会保留号码。留空时不显示链接。升级后原有非空备案号仍默认显示。
 4. 登录管理员账号后打开「电影」。在片库内可按片名、导演或编号搜索，切换「全部」「想看」「看过」筛选。点「添加电影」可搜索 TMDB 或手动录入。新片默认加入想看，点行内开关可切换。点击来源旁的刷新图标更新对应数据，缺分显示 `--`。外部评分只读，个人评分记录在观看场次中。想看和观看记录里的电影、评分及短评都对外公开。
 5. 管理员在首页点海报，再点右下角的「看完了」。服务器按 Typecho 站点时区记录提交当天的首看，个人评分与短评留空，自动移出想看。普通访客只可查看电影资料。
@@ -80,4 +82,16 @@ bash tests/run.sh mysql
 
 默认使用 `/usr/bin/chromium`，可用环境变量 `CHROMIUM` 指定其他路径。首次运行 Docker 需要拉取镜像。部署前请在目标服务器验证真实数据源的可用性。
 
-查看 [更新记录](CHANGELOG.md)。
+## 许可证与第三方资料
+
+LightDiary 主题、FilmDiary 插件及本仓库的原创代码采用 [GNU GPL 第 2 版](LICENSE)（`GPL-2.0-only`）。可以使用、修改和再分发。分发修改版时请保留版权和许可声明，标明修改并按 GPL 第 2 版提供相应源码。完整条款以 LICENSE 为准。
+
+- [Typecho](https://github.com/typecho/typecho) 需另行安装，安装包仅提供主题、插件和相关文档。
+- `usr/themes/LightDiary/tmdb.svg` 是 TMDB 的标志，仅用于标明资料来源。标志、第三方电影资料及海报的权利属于各自权利人，未纳入本项目的 GPL 授权。使用相关服务时请遵守 [TMDB 的要求](https://developer.themoviedb.org/docs/faq) 和 [豆瓣的使用说明](https://www.douban.com/about/legal)。
+- This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## 维护与打包
+
+在干净的源码目录运行 `python3 .github/package.py 0.3.4` 可在 `dist/` 生成安装包与 SHA-256 文件。打包时版本号必须与主题和插件一致。
+
+维护者推送形如 `v0.3.4` 的正式版本标签后，GitHub Actions 会从标签对应的源码构建安装包、发布到 Releases 并下载复核。验证通过后，校验文件会保存到默认分支的 `checksums/` 目录。

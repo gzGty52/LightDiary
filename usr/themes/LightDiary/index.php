@@ -4,7 +4,7 @@
  *
  * @package LightDiary
  * @author LightDiary
- * @version 0.3.3
+ * @version 0.3.4
  */
 use TypechoPlugin\FilmDiary\Plugin as Diary;
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
@@ -64,5 +64,5 @@ while ($recent->next()) {
 <?php diaryFooter(); ?>
 <dialog aria-labelledby="modalName"><div class="inside"></div></dialog>
 <script type="application/json" id="diary-data"><?= json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="<?php $options->themeUrl('app.js?v=0.3.3'); ?>"></script>
+<script src="<?php $options->themeUrl('app.js?v=0.3.4'); ?>"></script>
 </body></html>
