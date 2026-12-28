@@ -14,6 +14,11 @@ final class Settings
     public const GAPS = [1, 2, 3, 5, 10, 15, 30];
     public const PAUSES = [5, 10, 15, 30, 60];
 
+    public static function stateDirectory(): string
+    {
+        return sys_get_temp_dir() . '/film-diary-' . hash('sha256', __TYPECHO_ROOT_DIR__ . Options::alloc()->secret);
+    }
+
     public static function flow(): array
     {
         $o = Options::alloc();

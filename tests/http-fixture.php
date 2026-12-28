@@ -2,6 +2,17 @@
 namespace TypechoPlugin\FilmDiary;
 // Offline test container only. No outbound traffic and no third-party secrets.
 if (PHP_SAPI !== 'cli-server') exit;
+// Commit a competing change on a second connection during the mocked HTTP request.
+function concurrentWrite(string $sql, array $params): void {
+    if (getenv('TYPECHO_DB_ADAPTER') === 'Pdo_SQLite') {
+        $db=new \PDO('sqlite:/app/usr/diary.db');
+        $table='typecho_diary_movies';
+    } else {
+        $db=new \PDO('mysql:host=127.0.0.1;dbname=diary_test;charset=utf8mb4','diary_test',getenv('TYPECHO_DB_PASSWORD'));
+        $table='qa_diary_movies';
+    }
+    $db->prepare(str_replace('{movies}', $table, $sql))->execute($params);
+}
 function curl_init($url) { return (object)['url'=>$url,'status'=>200]; }
 function curl_setopt_array($ch,$options) { $ch->options=$options; }
 function curl_getinfo($ch,$code) { return $ch->status; }
@@ -21,7 +32,25 @@ function curl_exec($ch) {
         if ($path === '/3/movie/31' && count(array_keys(file('/tmp/test-calls', FILE_IGNORE_NEW_LINES), "$host $path")) > 1) {
             $row = ['id'=>31, 'title'=>'归途', 'vote_average'=>9.8];
         }
+        if ($path === '/3/movie/32') {
+            concurrentWrite('UPDATE {movies} SET payload=?, wanted=1 WHERE tmdb=32', [json_encode([
+                'title'=>'旧资料','wishSince'=>12345,'subject'=>'12345','manualSubject'=>true,
+                'poster'=>str_repeat('a',64).'.jpg'
+            ])]);
+            $row=['id'=>32,'title'=>'新资料','poster_path'=>'/failed.jpg','vote_count'=>25,'vote_average'=>8.4];
+        } elseif ($path === '/3/movie/33') {
+            concurrentWrite('INSERT INTO {movies} (tmdb,payload,wanted,updated) VALUES (33,?,0,1)',
+                [json_encode(['title'=>'先提交的影片','subject'=>'23456'])]);
+            $row=['id'=>33,'title'=>'另一个请求'];
+        }
         $s=json_encode(str_contains($path,'search/movie') ? ['results'=>[$row]] : $row);
+    } elseif ($host === 'image.tmdb.org' && $path === '/t/p/w500/failed.jpg') {
+        $ch->status=403;
+        return false;
+    } elseif ($host === 'movie.douban.com' && $path === '/subject/12345/') {
+        concurrentWrite('UPDATE {movies} SET payload=?, douban=7.1 WHERE tmdb=32',
+            [json_encode(['title'=>'新资料','subject'=>'34567','manualSubject'=>true])]);
+        $s='<script type="application/ld+json">{"@type":"Movie","aggregateRating":{"ratingValue":"9.1"}}</script>';
     } elseif ($host === 'www.wikidata.org' && $path==='/wiki/Special:EntityData/Q172241.json') {
         $s='{"entities":{"Q172241":{"claims":{"P4529":[{"mainsnak":{"datavalue":{"value":"1292052"}}}]}}}}';
     } elseif ($host === 'movie.douban.com' && $path==='/subject/1292052/') {

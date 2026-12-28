@@ -1,5 +1,5 @@
 """Integration checks against a disposable, offline Typecho 1.3 installation."""
-import os, html, json, re, subprocess, secrets
+import os, html, json, re, subprocess, secrets, time
 base = 'http://127.0.0.1:20109'
 def request(path, data=None, referer='/', guest=False, expected=200):
     args = ['docker','exec',os.environ['DIARY_TEST_CONTAINER'],'curl','-sS','-w','%{http_code}', '-e',base+referer]
@@ -110,6 +110,26 @@ if __name__ == '__main__':
     assert '设置外观' in action('search',400,title='test')['error']
     action('configure',credential='c'*32)
     assert action('search',title='test')['results'][0]['title']=='归途'
+    imported=action('import',id=32)
+    assert '海报' in imported['warning']
+    mid=imported['id']
+    action('wish',id=mid,wanted='0')
+    updated=action('refresh',id=mid,source='tmdb')
+    assert '海报' in updated['warning'] and updated['film']['wishSince']==12345
+    saved=read(True)['films'][str(mid)]
+    assert saved['title']=='新资料' and saved['score']==8.4 and saved['subject']=='12345'
+    assert saved['poster'].endswith('a'*64+'.jpg')
+    assert '已忽略' in action('refresh',409,id=mid,source='douban')['error']
+    saved=read(True)['films'][str(mid)]
+    assert saved['subject']=='34567' and saved['douban']==7.1
+    action('delete',id=mid,count='0',confirm='delete')
+    winner=action('import',id=33)['id']
+    assert read(True)['films'][str(winner)]['title']=='先提交的影片'
+    action('wish',id=winner,wanted='0')
+    assert action('import',id=33)['id']==winner
+    assert read(True)['films'][str(winner)]['subject']=='23456'
+    action('delete',id=winner,count='0',confirm='delete')
+    print('Interleaved writes, optional posters, stale ratings and duplicate imports passed')
     config(diaryRemove_tmdb='1')
     print('Secret save/retain/clear, v3 and Bearer checks passed')
     def watch(when,kind='重看',expected=200,key=None):
@@ -124,6 +144,7 @@ if __name__ == '__main__':
     key=secrets.token_hex(16)
     watch(owner['today'],key=key)
     watch(owner['today'],key=key)
+    watch('2019',expected=409,key=key)
     watch(owner['today'])
     guest=read(True)
     assert fid not in guest['wish']
@@ -132,13 +153,20 @@ if __name__ == '__main__':
     action('delete',400,id=fid,count='4',confirm='delete')
     assert len(read()['logs'])==5
     other=action('manual',title='清晨',year='2021')['id']
+    action('log',409,id=other,watched=owner['today'],kind='重看',stars=4,note='短评 <b>音符</b>',submission=key)
     assert read(True)['wish']==[other,fid]
     action('wish',id=fid,wanted='0')
     action('wish',id=fid,wanted='1')
     assert read(True)['wish']==[fid,other]
     assert 'wishSince' not in read(True)['films'][str(fid)]
     action('refresh',400,id=fid,source='douban',subject='http://invalid.local/')
-    assert action('refresh',id=fid,source='douban',subject='https://movie.douban.com/subject/1292052/')['score']==8.6
+    link=dict(id=fid,source='douban',subject='https://movie.douban.com/subject/1292052/')
+    result=action('refresh',[200,503],**link)
+    if 'retry' in result:
+        assert 0 < result['retry'] <= 5 and not result['stopSource']
+        time.sleep(result['retry'])
+        result=action('refresh',**link)
+    assert result['score']==8.6
     action('finish',400,id=fid,submission=secrets.token_hex(16))
     assert fid in read(True)['wish']
     quick=action('manual',title='快速记录')['id']
@@ -158,3 +186,8 @@ if __name__ == '__main__':
     assert 'orphan-fixture' not in request('/',guest=True)
     assert len(read(True)['logs']) == 5
     print('Orphan records are reported to administrators and omitted from the timeline')
+
+    page=read(True)
+    assert len(page['posts'])==100 and 'morePosts' in page
+    assert 'older-1<' in request(page['morePosts'],guest=True)
+    print('Bounded posts and native archive continuation passed')

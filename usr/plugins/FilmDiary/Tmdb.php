@@ -19,44 +19,44 @@ final class Tmdb
         return $list;
     }
 
-    public static function details(int $id, array $old = []): array
+    public static function details(int $id, array $old = [], array &$notice = []): array
     {
         $row = json_decode(Remote::fetch('tmdb', '/movie/' . $id . '?language=zh-CN&append_to_response=credits,external_ids'), true);
         if (($row['id'] ?? null) !== $id || empty($row['title'])) throw new DomainException('未获取到影片。');
         // A partial response must not erase the local rating. An explicit zero vote count is meaningful.
-        $score = $old['score'] ?? null;
+        $notice = [];
+        $info = [];
         $votes = $row['vote_count'] ?? null;
         $average = $row['vote_average'] ?? null;
         if ($votes === 0) {
-            $score = null;
+            $info['score'] = null;
         } elseif (is_int($votes) && $votes > 0 && is_numeric($average) && $average >= 0 && $average <= 10) {
-            $score = round((float) $average, 1);
+            $info['score'] = round((float) $average, 1);
         }
         $directors = array_filter($row['credits']['crew'] ?? [], fn($p)=>$p['job'] === 'Director');
-        $poster = $old['poster'] ?? '';
         $path = $row['poster_path'] ?? '';
         if (preg_match('~^/[a-zA-Z0-9_-]+\.jpg$~D', $path)) {
-            $poster = self::poster($path);
+            try {
+                $info['poster'] = self::poster($path);
+            } catch (DomainException $e) {
+                $notice['warning'] = '海报更新失败。' . $e->getMessage();
+                $notice['stopSource'] = $e instanceof Throttle && $e->upstream;
+            }
+        } elseif ($path !== '') {
+            $notice['warning'] = '海报路径无效，已跳过。';
         }
-        $info = [
-            'imdb'=>$row['imdb_id'] ?? $row['external_ids']['imdb_id'] ?? $old['imdb'] ?? '',
-            'wikidata'=>$row['external_ids']['wikidata_id'] ?? $old['wikidata'] ?? '',
-            'subject'=>$old['subject'] ?? '',
+        // Only fields actually supplied by TMDB may overwrite the locked movie.
+        $info += array_filter([
+            'imdb'=>$row['imdb_id'] ?? $row['external_ids']['imdb_id'] ?? '',
+            'wikidata'=>$row['external_ids']['wikidata_id'] ?? '',
             'title'=>$row['title'], 'original'=>$row['original_title'] ?? '',
             'year'=>substr($row['release_date'] ?? '', 0, 4), 'minutes'=>(int)($row['runtime'] ?? 0),
             'genre'=>implode(' / ', array_column($row['genres'] ?? [], 'name')),
             'director'=>implode(' / ', array_column($directors, 'name')),
             'cast'=>implode(' / ', array_slice(array_column($row['credits']['cast'] ?? [], 'name'), 0, 5)),
-            'score'=>$score,
-            'story'=>$row['overview'] ?? '', 'poster'=>$poster
-        ];
-        foreach (['original','year','minutes','genre','director','cast','story','imdb','wikidata'] as $field) {
-            if (($info[$field] === '' || $info[$field] === 0) && isset($old[$field])) {
-                $info[$field] = $old[$field];
-            }
-        }
-        if (isset($old['wishSince'])) $info['wishSince'] = $old['wishSince'];
-        return ['payload'=>json_encode($info, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'tmdb'=>$id, 'updated'=>time()];
+            'story'=>$row['overview'] ?? ''
+        ], static fn($value) => $value !== '' && $value !== 0);
+        return ['payload'=>json_encode($info + $old, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'tmdb'=>$id, 'updated'=>time()];
     }
 
     private static function poster(string $path): string
@@ -64,7 +64,7 @@ final class Tmdb
         $dir = __TYPECHO_ROOT_DIR__ . '/usr/uploads/film-diary';
         $name = hash('sha256', $path) . '.jpg';
         if (is_file("$dir/$name")) return $name;
-        if (!function_exists('imagecreatefromstring')) throw new DomainException('请启用 PHP GD。');
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) throw new DomainException('请启用 PHP GD。');
         $bytes = Remote::fetch('image', $path);
         $size = @getimagesizefromstring($bytes);
         if (!$size || $size[2] !== IMAGETYPE_JPEG || $size[0] > 1000 || $size[1] > 2000

@@ -7,16 +7,17 @@ define('TMDB_READ_TOKEN', bin2hex(random_bytes(12)));
 class Settings {
     public static function credential($provider) { return TMDB_READ_TOKEN; }
     public static function flow() { return ['limit'=>12, 'pause'=>5]; }
-    public static function doubanMode() { return 'public'; }
+    public static function stateDirectory() { return sys_get_temp_dir() . '/film-diary-unit'; }
+    public static function doubanMode() { return $GLOBALS['mode'] ?? 'public'; }
 }
-define('TEST_LOCK',sys_get_temp_dir() . '/film-diary-' . hash('sha256', __TYPECHO_ROOT_DIR__ . Settings::class));
+define('TEST_LOCK', Settings::stateDirectory() . '/state');
 require '/opt/diary/plugins/FilmDiary/Remote.php';
 require '/opt/diary/plugins/FilmDiary/Tmdb.php';
 $requests = [];
 $status = 200;
 function curl_init($url) { return (object)['url'=>$url]; }
 function curl_setopt_array($ch,$options) { $ch->options=$options; }
-function curl_getinfo($ch,$code) { return $GLOBALS['status']; }
+function curl_getinfo($ch,$code) { return $ch->status ?? $GLOBALS['status']; }
 function curl_exec($ch) {
     global $requests, $status;
     $requests[] = $ch->url;
@@ -26,14 +27,19 @@ function curl_exec($ch) {
         $options[CURLOPT_HEADERFUNCTION]($ch, "Retry-After: 500\r\n");
         return true;
     }
-    if (str_starts_with($ch->url,'https://movie.douban.com/')) {
+    if (str_starts_with($ch->url,'https://api.douban.com/')) {
+        $ch->status=$GLOBALS['apiStatus'];
+        $response='{}';
+    } elseif (str_starts_with($ch->url,'https://movie.douban.com/')) {
         assert(!in_array('Authorization: Bearer ' . TMDB_READ_TOKEN, $options[CURLOPT_HTTPHEADER]));
         $response='<script type="application/ld+json">{"@type":"Movie","aggregateRating":{"ratingValue":"8.6","bestRating":"10"}}</script>';
     } elseif (str_starts_with($ch->url,'https://image.tmdb.org/t/p/w500/')) {
         assert(!$options[CURLOPT_HTTPHEADER]);
+        $ch->status=$GLOBALS['imageStatus'] ?? 200;
         ob_start();
         imagejpeg(imagecreatetruecolor(200,300));
-        $response = ob_get_clean();
+        $response = !empty($GLOBALS['badImage']) ? 'invalid' : ob_get_contents();
+        ob_end_clean();
     } else {
         assert(str_starts_with($ch->url,'https://api.themoviedb.org/3/'));
         assert(in_array('Authorization: Bearer ' . TMDB_READ_TOKEN, $options[CURLOPT_HTTPHEADER]));
@@ -96,3 +102,33 @@ try {
 } catch (Throttle $e) { assert(!$e->upstream && $e->wait > 0); }
 unlink(TEST_LOCK);
 echo "Offline TMDB search, details, poster reuse, 429 and cooldown passed\n";
+
+assert((fileperms(Settings::stateDirectory()) & 0777) === 0700);
+$mockRow=['id'=>31, 'title'=>'新资料', 'poster_path'=>'/new.jpg'];
+foreach ([403,429,200] as $imageStatus) {
+    $badImage=$imageStatus===200;
+    $notice=[];
+    $fresh=json_decode(Tmdb::details(31,$film,$notice)['payload'],true);
+    assert($fresh['title']==='新资料' && $fresh['poster']===$film['poster']);
+    assert(str_contains($notice['warning'],'海报') && $notice['stopSource']===($imageStatus===429));
+    assert((fileperms(TEST_LOCK) & 0777) === 0600);
+    unlink(TEST_LOCK);
+}
+$mode='api';
+$linked=['imdb'=>'tt0111161','subject'=>'1292052'];
+$apiStatus=404;
+assert(Remote::douban($linked+['manualSubject'=>true])['score']===8.6);
+assert(str_starts_with(end($requests),'https://movie.douban.com/'));
+unlink(TEST_LOCK);
+$auto=$linked+['manualSubject'=>false];
+assert(Remote::douban($auto)['score']===8.6);
+assert(str_starts_with($requests[count($requests)-2],'https://api.douban.com/'));
+unlink(TEST_LOCK);
+$apiStatus=403;
+try {
+    Remote::douban($auto);
+    throw new \Exception('unexpected fallback after refusal');
+} catch (\DomainException $e) { assert($e->getCode()===403); }
+assert(str_starts_with(end($requests),'https://api.douban.com/'));
+unlink(TEST_LOCK);
+echo "Private state, optional poster, manual subject and API fallback passed\n";

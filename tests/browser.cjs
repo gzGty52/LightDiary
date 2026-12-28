@@ -184,6 +184,9 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
     await p.waitForSelector('.fd-film strong:text-is("归途")')
     await p.fill('#fd-query','归途')
     assert.equal(await p.locator('.fd-film:visible .fd-douban b').textContent(),'8.6')
+    await p.click('.fd-film:visible .fd-link')
+    assert.equal(await p.inputValue('#fd-link input'),'1292052')
+    await p.keyboard.press('Escape')
     await p.click('#fd-refresh-all')
     await p.waitForFunction(()=>document.querySelector('#fd-status').textContent.includes('刷新完成'),null,{timeout:25000})
     assert.match(await p.locator('#fd-status').textContent(),/失败 0 项/)
@@ -196,6 +199,27 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
     assert.equal(refreshed.director,'Jane')
     assert.equal(refreshed.year,'2019')
     assert.equal(writes.filter(url=>url.includes('film-diary')).length>6,true)
+    // Keep only one refresh job per source. Exercise both limits without wall-clock sleeps.
+    const retries=await p.evaluate(async()=>{
+      const original=window.fetch
+      const counts={tmdb:0,douban:0}
+      const extra=[...document.querySelectorAll('.fd-film[hidden] [data-refresh]')]
+      for(const button of extra)button.removeAttribute('data-refresh')
+      window.fetch=async (url,{body})=>{
+        const source=body.get('source')
+        counts[source]++
+        const retry=source==='tmdb'?0.001:91
+        return Response.json({error:'测试限流', retry},{status:503})
+      }
+      const all=document.querySelector('#fd-refresh-all')
+      all.click()
+      for(let i=0;all.disabled && i<100;i++)await new Promise(r=>setTimeout(r,30))
+      window.fetch=original
+      return counts
+    })
+    assert.deepEqual(retries,{tmdb:4,douban:1})
+    assert.match(await p.locator('#fd-status').textContent(),/失败 2 项/)
+    await p.reload()
     await p.fill('#fd-query','旅行')
     await p.click('.fd-film:visible .fd-delete')
     await p.click('#fd-delete [data-close]:text-is("取消")')

@@ -23,7 +23,7 @@ $icon = static fn($key) => '<svg aria-hidden="true" width="18" height="18" viewB
 include 'header.php';
 include 'menu.php';
 ?>
-<link rel="stylesheet" href="<?php $options->pluginUrl('FilmDiary/manage.css?v=3'); ?>">
+<link rel="stylesheet" href="<?php $options->pluginUrl('FilmDiary/manage.css?v=5'); ?>">
 <main class="main">
 <div class="body container" id="diary-admin">
     <div class="fd-header">
@@ -61,7 +61,8 @@ include 'menu.php';
             $score = $rating($item['score'] ?? null);
         ?>
         <section class="fd-grid fd-film" data-id="<?= $fid ?>" data-seen="<?= (int)($total > 0) ?>"
-                 data-count="<?= $total ?>" data-linked="<?= (int)(!empty($item['subject']) || !empty($item['wikidata']) || Settings::doubanMode() === 'api' && !empty($item['imdb'])) ?>" data-original="<?=  $escape($item['original'] ?? '') ?>" aria-label="<?= $name ?>">
+                 data-count="<?= $total ?>" data-subject="<?= $escape($item['subject'] ?? '') ?>"
+                 data-linked="<?= (int)(!empty($item['subject']) || !empty($item['wikidata']) || Settings::doubanMode() === 'api' && !empty($item['imdb'])) ?>" data-original="<?=  $escape($item['original'] ?? '') ?>" aria-label="<?= $name ?>">
             <div class="fd-info">
                 <?php if ($item['poster']): ?>
                 <img loading="lazy" src="<?= $escape($item['poster']) ?>" alt="">
@@ -78,6 +79,7 @@ include 'menu.php';
                 $number = $source === 'tmdb' ? $score : $rating($item['douban']);
                 $linked = $item['tmdb'] || $source === 'douban';
             ?>
+            <?php if ($source === 'douban'): ?><div class="fd-douban-actions"><?php endif ?>
             <?php if ($linked): ?>
             <button class="fd-number fd-<?= $source ?>" data-refresh="<?= $source ?>" title="刷新<?= $label ?>"
                     aria-label="<?= $name ?>，刷新<?= $label ?>">
@@ -85,6 +87,10 @@ include 'menu.php';
             </button>
             <?php else: ?>
             <span class="fd-number fd-<?= $source ?>" title="无关联编号"><span><?= $label ?></span><?= $number ?></span>
+            <?php endif ?>
+            <?php if ($source === 'douban'): ?>
+                <button type="button" class="fd-link" title="关联/修改豆瓣条目" aria-label="关联/修改豆瓣条目"><?= empty($item['subject']) ? '关联' : '修改' ?></button>
+            </div>
             <?php endif ?>
             <?php endforeach ?>
             <button class="fd-wish" role="switch" aria-label="<?= $name ?> 加入想看" aria-checked="<?= $wanted ? 'true' : 'false' ?>"
@@ -138,7 +144,7 @@ include 'menu.php';
         <form data-op="link">
             <label><span></span><input name="subject" type="text" required placeholder="粘贴豆瓣电影链接或条目编号"></label>
             <p class="fd-error" role="status"></p>
-            <button class="fd-primary">刷新豆瓣评分</button>
+            <button class="fd-primary">保存关联</button>
         </form>
     </dialog>
     <dialog id="fd-missing" aria-labelledby="fd-missing-title">
@@ -150,7 +156,7 @@ include 'menu.php';
     <script type="application/json" id="fd-controls"><?= json_encode($controls, JSON_HEX_TAG) ?></script>
 </div>
 </main>
-<script src="<?php $options->pluginUrl('FilmDiary/manage.js?v=4'); ?>"></script>
+<script src="<?php $options->pluginUrl('FilmDiary/manage.js?v=5'); ?>"></script>
 <?php
 include 'copyright.php';
 include 'common-js.php';

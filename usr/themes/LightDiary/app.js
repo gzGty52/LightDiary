@@ -47,7 +47,7 @@ const meta=id=>[films[id].year,films[id].minutes?films[id].minutes+' 分钟':'']
 const searchField=(id,hidden=false)=>'<input type="search" autocomplete="off" id="'+id+'" aria-label="按片名、导演或类型搜索" placeholder="片名、导演或类型"'+(hidden?' hidden':'')+'>'
 const pageHead=(name,tools='')=>'<div class="page-head"><h1>'+name+'</h1>'+
  (tools?'<div class="page-tools">'+tools+'</div>':'')+'</div>'
-const stars=r=>r?'<span class="stars" aria-label="'+r+' 星">'+ico('star',14).repeat(r)+'</span>':''
+const stars=r=>Number.isInteger(r)&&r>=1&&r<=5?'<span class="stars" aria-label="'+r+' 星">'+ico('star',14).repeat(r)+'</span>':''
 const entry=(id,desc,operation='film')=>action(operation+':'+id,poster(id)+'<span>'+esc(films[id].title)+'<small>'+desc+'</small></span>','row')
 const rules=data.recommend||{}
 const candidates=data.wish.filter(id=>!watchedIds.has(id))
@@ -185,7 +185,8 @@ function render(){
   if(page){location.replace(page.href);return}
  }
  if(view==='articles')html=pageHead('文章',owner?action('write','写文章'):'')+
-  (data.posts.map(post=>'<a class="row" href="'+esc(post.url)+'"><span>'+esc(post.title)+'<small>'+esc(post.date)+'</small></span></a>').join('')||'<p class="muted">还没有文章。</p>')
+  (data.posts.map(post=>'<a class="row" href="'+esc(post.url)+'"><span>'+esc(post.title)+'<small>'+esc(post.date)+'</small></span></a>').join('')||(data.morePosts?'':'<p class="muted">还没有文章。</p>'))+
+  (data.morePosts?'<a class="row" href="'+esc(data.morePosts)+'">更早的文章</a>':'')
  document.body.classList.toggle('recap',view==='year')
  document.body.classList.toggle('screening',!html)
  main.innerHTML=html?'<div class="page">'+html+'</div>':home()
@@ -246,7 +247,7 @@ function film(id,fromTimeline=false){
  const posts=data.posts.map(p=>p.id===id?'<a href="'+esc(p.url)+'" class="row">'+esc(p.title)+'</a>':'').join('')
  modal(null,profile(id)+
  (editable?'<div class="actions">'+action('log:'+id,'记录观影','primary')+action('wish:'+id,data.wish.includes(id)?'移出想看':'加入想看')+'</div>':'')+
- logs.map(l=>'<div class="review"><small>'+dateLabel(l.d)+' · '+l.k+' '+stars(l.r)+'</small>'+(l.t?'<p>'+esc(l.t)+'</p>':'')+'</div>').join('')+posts+(editable&&logs.length?action('write:'+id,'写影评'):''))
+ logs.map(l=>'<div class="review"><small>'+esc(dateLabel(l.d))+' · '+esc(l.k)+' '+stars(l.r)+'</small>'+(l.t?'<p>'+esc(l.t)+'</p>':'')+'</div>').join('')+posts+(editable&&logs.length?action('write:'+id,'写影评'):''))
 }
 function log(id){
  modal(null,profile(id)+'<form id="log"><details><summary><span id="status"></span>'+ico('edit',15)+'</summary>'+

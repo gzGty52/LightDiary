@@ -29,18 +29,30 @@ $payload['recommend'] = [
     'older'=>$options->diaryOldFirst === 'on',
     'reduce'=>$options->diaryReduceRecent === 'on',
 ];
-$payload['posts'] = [];
 $db = \Typecho\Db::get();
-$links = [];
-foreach ($db->fetchAll($db->select('cid','str_value','int_value')->from('table.fields')->where('name = ?', 'filmId')) as $row) {
-    $links[$row['cid']] = (int)($row['str_value'] ?: $row['int_value']);
-}
-$recent = \Widget\Contents\Post\Recent::allocWithAlias('diary', ['pageSize'=>100000]);
+// Keep the initial list bounded and continue on Typecho's native archive pages.
+$pageSize = max(1, (int)$options->pageSize);
+$pages = max(1, intdiv(100, $pageSize));
+$limit = $pages * $pageSize;
+$recent = \Widget\Contents\Post\Recent::allocWithAlias('diary', ['pageSize'=>$limit + 1]);
+$posts = [];
 while ($recent->next()) {
+    if (--$limit < 0) {
+        $payload['morePosts'] = \Typecho\Router::url('index_page', ['page'=>$pages + 1], $options->index);
+        break;
+    }
     if ((string)$recent->password !== '') continue;
-    $payload['posts'][] = ['title'=>htmlspecialchars_decode((string)$recent->title, ENT_QUOTES), 'date'=>$recent->date->format('Y-m-d'),
-        'id'=>$links[$recent->cid] ?? 0, 'url'=>$recent->permalink];
+    $posts[$recent->cid] = ['title'=>htmlspecialchars_decode((string)$recent->title, ENT_QUOTES),
+        'date'=>$recent->date->format('Y-m-d'), 'id'=>0, 'url'=>$recent->permalink];
 }
+if ($posts) {
+    $fields = $db->select('cid','str_value','int_value')->from('table.fields')
+        ->where('name = ?', 'filmId')->where('cid IN ?', array_keys($posts));
+    foreach ($db->fetchAll($fields) as $row) {
+        $posts[$row['cid']]['id'] = (int)($row['str_value'] ?: $row['int_value']);
+    }
+}
+$payload['posts'] = array_values($posts);
 ?>
 <!doctype html>
 <html lang="zh-CN">
@@ -64,5 +76,5 @@ while ($recent->next()) {
 <?php diaryFooter(); ?>
 <dialog aria-labelledby="modalName"><div class="inside"></div></dialog>
 <script type="application/json" id="diary-data"><?= json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="<?php $options->themeUrl('app.js?v=0.3.4'); ?>"></script>
+<script src="<?php $options->themeUrl('app.js?v=5'); ?>"></script>
 </body></html>

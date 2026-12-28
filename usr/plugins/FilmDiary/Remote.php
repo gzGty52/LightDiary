@@ -19,9 +19,15 @@ final class Remote
         $token = in_array($service, ['tmdb','douban'], true) ? Settings::credential($provider) : '';
         if (!function_exists('curl_init')) throw new DomainException('服务器未启用 PHP cURL，请联系管理员。');
         $config = Settings::flow();
-        $file = sys_get_temp_dir() . '/film-diary-' . hash('sha256', __TYPECHO_ROOT_DIR__ . Settings::class);
-        $lock = @fopen($file, 'c+');
-        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+        $dir = Settings::stateDirectory();
+        if ((!is_dir($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) || is_link($dir) || !@chmod($dir, 0700)) {
+            throw new DomainException('无法创建限流目录。');
+        }
+        $file = $dir . '/state';
+        if (is_link($file) || !($lock = @fopen($file, 'c+')) || !@chmod($file, 0600)) {
+            throw new DomainException('无法打开限流状态文件。');
+        }
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
             throw new Throttle('正在处理其他请求，请稍后重试。', 2, false);
         }
         try {
@@ -105,6 +111,7 @@ final class Remote
                 throw new Throttle("{$label}限流，已暂停 {$pause} 秒。", $pause, true);
             }
             if ($status === 401 || $status === 403) throw new DomainException("{$label}拒绝访问，请检查凭据和接口权限。", 403);
+            if ($status === 404 && $provider === 'douban') throw new DomainException('未匹配到豆瓣条目，请检查关联编号。', 404);
             if (!$ok || $status !== 200) throw new DomainException("{$label}请求失败，已保留原数据。");
             return $body;
         } finally {
@@ -112,15 +119,33 @@ final class Remote
         }
     }
 
+    public static function manualSubject(array $movie): bool
+    {
+        // Older versions did not track provenance. Keep existing associations.
+        return !empty($movie['subject']) && ($movie['manualSubject'] ?? true);
+    }
+
     public static function douban(array $movie): array
     {
         $mode = Settings::doubanMode();
         if ($mode === 'off') throw new DomainException('豆瓣评分已关闭。', 403);
-        if ($mode === 'api' && !empty($movie['imdb'])) return self::apiRating($movie['imdb']);
         $subject = $movie['subject'] ?? '';
+        if ($mode === 'api' && !empty($movie['imdb']) && !self::manualSubject($movie)) {
+            $start = time();
+            try {
+                $rating = self::apiRating($movie['imdb']);
+                if ($rating['score'] !== null || (!$subject && empty($movie['wikidata']))) return $rating;
+            } catch (DomainException $e) {
+                if ($e instanceof Throttle || $e->getCode() === 403 || (!$subject && empty($movie['wikidata']))) throw $e;
+            }
+            // Respect the shared API/page interval without holding the request lock.
+            $wait = $start + 5 - time();
+            if ($wait > 0) sleep($wait);
+        }
         if (!$subject && preg_match('/^Q[1-9][0-9]{0,11}$/D', $movie['wikidata'] ?? '')) {
             $qid = $movie['wikidata'];
             $wiki = json_decode(self::fetch('wikidata', '/' . $qid . '.json'), true);
+            if (!isset($wiki['entities'][$qid])) throw new DomainException('Wikidata 返回异常，已保留原数据。');
             $claims = $wiki['entities'][$qid]['claims'] ?? [];
             $ids = [];
             foreach ($claims['P4529'] ?? [] as $claim) {
@@ -142,17 +167,23 @@ final class Remote
             $json = json_decode($block, true);
             if (($json['@type'] ?? '') !== 'Movie') continue;
             $value = $json['aggregateRating']['ratingValue'] ?? null;
+            if ($value === null || (is_numeric($value) && (float)$value === 0.0)) {
+                return ['score'=>null, 'subject'=>(string)$subject, 'warning'=>'已匹配豆瓣条目，暂无评分。'];
+            }
             if (is_numeric($value) && $value > 0 && $value <= 10 && (int)($json['aggregateRating']['bestRating'] ?? 10) === 10) {
                 return ['score'=>round((float)$value,1), 'subject'=>(string)$subject];
             }
         }
-        throw new DomainException('豆瓣未提供可用评分，已保留原数据。');
+        throw new DomainException('无法解析豆瓣条目，已保留原数据。');
     }
 
     private static function apiRating(string $imdb): array
     {
         if (!preg_match('/^tt[0-9]{7,10}$/D', $imdb)) throw new DomainException('缺少 IMDb 编号，请先刷新 TMDB 资料。', 404);
         $data = json_decode(self::fetch('douban', '/imdb/' . $imdb), true);
+        if ($data === [] || ($data['code'] ?? null) === 404) {
+            throw new DomainException('未匹配到豆瓣条目，请手动关联。', 404);
+        }
         $rating = $data['rating'] ?? null;
         if (!is_array($rating) || !array_key_exists('average', $rating)
             || isset($data['imdb_id']) && $data['imdb_id'] !== $imdb
@@ -161,8 +192,9 @@ final class Remote
             throw new DomainException('豆瓣未返回可用的影片评分，已保留原数据。');
         }
         $id = (string)($data['id'] ?? '');
-        return ['score'=>$rating['average'] > 0 ? round((float)$rating['average'], 1) : null,
-            'subject'=>preg_match('/^[1-9][0-9]{3,11}$/D', $id) ? $id : ''];
+        $subject = preg_match('/^[1-9][0-9]{3,11}$/D', $id) ? $id : '';
+        if ($rating['average'] == 0) return ['score'=>null, 'subject'=>$subject, 'warning'=>'豆瓣暂无评分。'];
+        return ['score'=>round((float)$rating['average'], 1), 'subject'=>$subject];
     }
 }
 

@@ -10,3 +10,10 @@ if (getenv('TYPECHO_DB_ADAPTER') === 'Pdo_SQLite') {
 }
 $db->exec("INSERT INTO {$prefix}diary_logs (movie, watched, kind, stars, note, submission, created)
            VALUES (9876543, '2022-01-01', '首看', 0, 'orphan-fixture', '00000000000000000000000000000000', 1)");
+
+// Keep the default article first, then fill one more than the initial list can hold.
+$add = $db->prepare("INSERT INTO {$prefix}contents (title,slug,created,modified,authorId,type,status,text)
+                     VALUES (?,?,?,?,1,'post','publish','fixture')");
+$db->beginTransaction();
+for ($i=1; $i<=101; ++$i) $add->execute(["older-$i","older-$i",1000000000+$i,1000000000+$i]);
+$db->commit();

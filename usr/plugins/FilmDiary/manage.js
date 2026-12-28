@@ -77,16 +77,20 @@
     function link(row) {
         find('[data-op=link]').dataset.id = row.dataset.id
         find('#fd-link label span').textContent = row.querySelector('strong').textContent
-        find('#fd-link input').value = ''
+        find('#fd-link input').value = row.dataset.subject
         find('#fd-link .fd-error').textContent = ''
         find('#fd-link').showModal()
     }
     function update(row, source, out) {
         row.querySelector('.fd-'+source+' b').textContent = out.score > 0 ? out.score.toFixed(1) : '--'
         if (out.subject || out.linked !== undefined) row.dataset.linked = out.subject || out.linked ? '1' : '0'
+        if (out.subject || out.film?.subject) {
+            row.dataset.subject = out.subject || out.film.subject
+            row.querySelector('.fd-link').textContent = '修改'
+        }
         if (!out.film) return
         const film = out.film
-        row.dataset.original = film.original
+        row.dataset.original = film.original || ''
         const name = row.querySelector('strong'), meta = row.querySelector('small')
         name.textContent = name.title = film.title
         meta.textContent = meta.title = [film.year,film.director,'#'+row.dataset.id].filter(Boolean).join(' · ')
@@ -137,7 +141,7 @@
         }
         refreshing = true
         cancelled = false
-        const controlsToLock = [...root.querySelectorAll('[data-refresh], .fd-delete, .fd-wish, [data-open], #fd-refresh-all')]
+        const controlsToLock = [...root.querySelectorAll('[data-refresh], .fd-link, .fd-delete, .fd-wish, [data-open], #fd-refresh-all')]
         controlsToLock.forEach(el=>el.disabled = true)
         panel.hidden = false
         panel.querySelector('ul').replaceChildren()
@@ -166,17 +170,23 @@
                 if (cancelled) break
                 button.setAttribute('aria-busy','true')
                 try {
-                    let result
+                    let result, retries = 0, waited = 0
                     do {
                         status.textContent = '正在刷新 '+(progress.value+1)+'/'+jobs.length+' · '+label
                         result = await request('refresh',{id:row.dataset.id,source})
                         last = Date.now()
-                        if (result.retry && !result.stopSource && !single) await wait(result.retry, '等待请求额度')
-                        else break
+                        if (!result.retry || result.stopSource || single) break
+                        if (retries >= 3 || waited + result.retry > 90) {
+                            result.error = '重试或等待已达上限。' + result.error
+                            break
+                        }
+                        retries++
+                        waited += result.retry
+                        await wait(result.retry, '等待重试（'+retries+'/3）')
                     } while (!cancelled)
                     if (cancelled && result.retry) break
+                    if (result.stopSource) blocked.add(source)
                     if (result.error) {
-                        if (result.stopSource) blocked.add(source)
                         if (result.skipped) {
                             skipped++
                             if (source==='douban') row.dataset.linked='0'
@@ -189,7 +199,8 @@
                     } else {
                         update(row,source,result)
                         success++
-                        if (single) notify(label+' 已刷新')
+                        if (result.warning) report(label+' · '+result.warning)
+                        if (single) notify(result.warning || label+' 已刷新')
                     }
                     progress.value++
                 } finally {
@@ -234,6 +245,7 @@
         if (!row) return
         const id = row.dataset.id
         const title = row.querySelector('strong').textContent
+        if (button.classList.contains('fd-link')) return link(row)
         if (button.classList.contains('fd-wish')) {
             const wanted = button.getAttribute('aria-checked') !== 'true'
             if (!await send(button, 'wish', {id, wanted: Number(wanted)})) return
@@ -296,7 +308,7 @@
         } else if (op === 'link') {
             find('#fd-link').close()
             update(find('.fd-film[data-id="'+id+'"]'),'douban',out)
-            notify('豆瓣评分已刷新')
+            notify(out.warning || '豆瓣条目已关联')
         } else {
             if (out.warning) {
                 try { sessionStorage.setItem('diary-import-warning','电影已添加。'+out.warning) } catch {}

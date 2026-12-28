@@ -45,6 +45,13 @@ const script=require('node:fs').readFileSync('usr/themes/LightDiary/app.js','utf
   assert.equal(await p.locator('.frame').count(),3)
   await p.locator('.frame').first().click()
   assert.equal(await p.locator('#modalName').innerText(),'电影2')
+  await p.keyboard.press('Escape')
+  const bad=[{id:1,d:'<b>2025',k:'<i>旧记录</i>',r:-1},{id:1,d:'',k:'重看',r:99}]
+  await load(rules,bad)
+  await p.goto('https://fixture.invalid/#year')
+  await p.locator('.frame').first().click()
+  assert.equal(await p.locator('.review b,.review i,.review .stars').count(),0)
+  assert.match(await p.locator('.review').first().innerText(),/<b>2025 · <i>旧记录/)
   console.log('Missing movie does not break the timeline or detail cards')
   console.log('Weighted draws, unwatched-only, unknown dates, single and empty pools passed')
  }finally{await b.close()}
