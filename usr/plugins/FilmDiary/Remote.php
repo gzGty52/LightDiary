@@ -79,7 +79,7 @@ final class Remote
             $body = '';
             $retry = 0;
             curl_setopt_array($ch, [
-                CURLOPT_USERAGENT=>'FilmDiary/0.3.4 (personal film library)', CURLOPT_ENCODING=>'',
+                CURLOPT_USERAGENT=>'FilmDiary/0.3.5 (personal film library)', CURLOPT_ENCODING=>'',
                 CURLOPT_FOLLOWLOCATION=>false, CURLOPT_CONNECTTIMEOUT=>3, CURLOPT_TIMEOUT=>9,
                 CURLOPT_HTTPHEADER=>$headers,
                 CURLOPT_HEADERFUNCTION=>static function ($ch, $header) use (&$retry) {
