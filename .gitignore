@@ -1,0 +1,17 @@
+.env
+.env.*
+.local/
+*.pem
+*.key
+*.sql
+*.sqlite*
+*.db
+*.log
+*.zip
+*.zip.sha256
+config.inc.php
+usr/uploads/
+node_modules/
+__pycache__/
+.DS_Store
+dist/
