@@ -2,6 +2,57 @@
  const prose=document.querySelector('article .prose')
  if(!prose)return
 
+ // Work on rendered paragraphs so examples in code and inline formatting survive.
+ for(const start of prose.querySelectorAll('p')){
+  const first=start.firstChild
+  if(first?.nodeType!==Node.TEXT_NODE)continue
+  const tag=first.data.match(/^\s*\[(photos|notice)\]/)
+  if(!tag)continue
+  const end='[/'+tag[1]+']'
+  let last=start
+  while(last && !(last.lastChild?.nodeType===Node.TEXT_NODE && last.lastChild.data.trimEnd().endsWith(end))){
+   last=last.nextElementSibling
+   if(!last?.matches('p') || /^\s*\[(photos|notice)\]/.test(last.textContent)){last=null;break}
+  }
+  if(!last)continue
+  first.deleteData(0,tag[0].length)
+  last.lastChild.data=last.lastChild.data.trimEnd().slice(0,-end.length)
+  const group=document.createElement('div')
+  group.className='diary-'+tag[1]
+  start.before(group)
+  const range=new Range()
+  range.setStartBefore(start)
+  range.setEndAfter(last)
+  group.append(range.extractContents())
+ }
+
+ const images=prose.querySelectorAll('img:not(.diary-emoji,.biaoqing,a img)')
+ if(images.length){
+  const viewer=document.createElement('dialog')
+  viewer.className='image-viewer'
+  viewer.setAttribute('aria-label','查看大图')
+  const photo=document.createElement('img')
+  const close=document.createElement('button')
+  close.textContent='×'
+  close.setAttribute('aria-label','关闭大图')
+  viewer.append(photo,close)
+  document.body.append(viewer)
+  viewer.onclick=()=>viewer.close()
+  for(const image of images){
+   const zoom=document.createElement('button')
+   zoom.type='button'
+   zoom.className='image-zoom'
+   zoom.setAttribute('aria-label','放大图片'+(image.alt?' · '+image.alt:''))
+   image.before(zoom)
+   zoom.append(image)
+   zoom.onclick=()=>{
+    photo.src=image.currentSrc||image.src
+    photo.alt=image.alt
+    viewer.showModal()
+   }
+  }
+ }
+
  // Keep the text in the document even with scripts or highlighting disabled.
  const blocks=[...prose.querySelectorAll('pre > code')]
  const languages=blocks.map(code=>{

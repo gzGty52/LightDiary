@@ -27,7 +27,32 @@ $markdown = <<<'MD'
 const count = 42;
 ```
 
+[notice] **测试提示** [/notice]
+
+[photos]
+![第一张](/usr/themes/LightDiary/tmdb.svg)
+
+![第二张](/usr/themes/LightDiary/tmdb.svg)
+[/photos]
+
+:&(蛆音娘_吃瓜) :@(无奈)
+
+`[notice]示例[/notice]`
+
+```
+[photos]
+:@(无奈)
+[/photos]
+```
+
+<details>
+<summary>折叠</summary>
+展开正文
+</details>
+
 ## 结语
 MD;
 $db->prepare("UPDATE {$prefix}contents SET text = ? WHERE slug = 'older-101'")->execute([$markdown]);
+$add->execute(['protected-post','protected-post',999999999,999999999]);
+$db->exec("UPDATE {$prefix}contents SET password='private' WHERE slug='protected-post'");
 $db->commit();

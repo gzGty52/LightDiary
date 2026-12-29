@@ -16,7 +16,7 @@ $currentPage = $this->is('page') ? (int)$this->cid : null;
     <a href="<?= $root ?>#articles">文章</a>
     <?php $pages = \Widget\Contents\Page\Rows::allocWithAlias('diary-pages'); ?>
     <?php while ($pages->next()): ?>
-      <?php if ((int)$pages->cid === $currentPage || $pages->template !== 'standalone.php' || (string)$pages->password !== '') continue; ?>
+      <?php if ((int)$pages->cid === $currentPage || !in_array($pages->template, ['standalone.php', 'archives.php'], true) || (string)$pages->password !== '') continue; ?>
       <a href="<?= diaryHtml($pages->permalink) ?>" data-page="<?= diaryHtml($pages->slug) ?>"><?php $pages->title(); ?></a>
     <?php endwhile; ?>
   </nav>

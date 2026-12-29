@@ -62,6 +62,11 @@ if __name__ == '__main__':
     links=request('/index.php/links.html',guest=True)
     assert '<h1>友情链接 &amp; 推荐</h1>' in links and '<li>第一项</li>' in links and '独立页面正文' not in links
     assert 'class="standalone"' in links and 'TMDB' not in links
+    form=request(editor)
+    url=html.unescape(re.search(r'<form[^>]+action="([^"]+contents-page-edit[^"]+)"',form).group(1))
+    request(url,dict(do='publish',title='归档',slug='archives',template='archives.php',
+                     visibility='publish',text='',order=3,date='2024-01-03 10:00'),editor,expected=[302,303])
+    assert 'data-page="archives">归档' in request('/',guest=True)
     print('Native custom template, navigation, visibility and body passed')
     icp='浙ICP备00000000号-1'
     for mode,value,visible in [('on',icp,True),('off',icp,False),('on',icp,True),('on','',False)]:
@@ -73,6 +78,20 @@ if __name__ == '__main__':
             page=request(target,guest=True)
             assert ('https://beian.miit.gov.cn/' in page)==visible and (icp in page)==visible
     print('ICP show, hide, retain and clear passed on index and article')
+    # Comment settings must be enforced on the feedback route, not only in the template.
+    post=owner['posts'][0]['url']
+    page=request(post,guest=True)
+    assert 'id="comment-form"' in page
+    feedback=re.search(r'<form method="post" action="([^"]+)" id="comment-form"',page).group(1)
+    def comments(mode):
+        url=html.unescape(re.search(r'<form[^>]+action="([^"]+themes-edit[^"]+)"',request(settings)).group(1))
+        request(url,dict(diaryComments=mode),settings,expected=[302,303])
+    comments('off')
+    assert 'id="comments"' not in request(post,guest=True)
+    request(feedback,dict(text='closed',author='reader',mail='reader@example.org'),post[len(base):],guest=True,expected=403)
+    comments('on')
+    assert 'id="comment-form"' in request(post,guest=True)
+    print('Global comment switch and closed feedback route passed')
     endpoint=controls['endpoint']
     request(endpoint,expected=405)
     def action(op,expected=200,guest=False,**fields):
@@ -190,4 +209,8 @@ if __name__ == '__main__':
     page=read(True)
     assert len(page['posts'])==100 and 'morePosts' in page
     assert 'older-1<' in request(page['morePosts'],guest=True)
+    archive=request('/index.php/archives.html',guest=True)
+    assert 'older-1<' in archive and archive.index('older-101<') < archive.index('older-1<')
+    assert 'protected-post' not in archive
+    assert '>2001<small>101 篇' in archive and 'id="comment-form"' not in archive
     print('Bounded posts and native archive continuation passed')

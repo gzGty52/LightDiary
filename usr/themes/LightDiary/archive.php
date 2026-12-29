@@ -8,9 +8,9 @@ $options = \Widget\Options::alloc();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<?php if ($this->is('post')): ?><script defer src="<?php $options->themeUrl('reader.js'); ?>"></script><?php endif ?>
+<?php if ($this->is('single')): ?><script defer src="<?php $options->themeUrl('reader.js?v=2'); ?>"></script><?php endif ?>
 <title><?php if ($this->is('single')) { $this->title(); echo ' · '; } echo diaryHtml($options->title); ?></title>
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=6'); ?>">
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=7'); ?>">
 <?php $this->header(); ?>
 </head>
 <body>
@@ -20,7 +20,7 @@ $options = \Widget\Options::alloc();
 <article>
 <div class="page-head"><h1><?php $this->title(); ?></h1></div>
 <?php if ($this->is('post')): ?><time class="post-date" datetime="<?php $this->date('Y-m-d'); ?>"><?php $this->date('Y 年 n 月 j 日'); ?></time><?php endif ?>
-<div class="prose"><?php $this->content(); ?></div>
+<div class="prose"><?= diaryArticleHtml($this) ?></div>
 </article>
 <?php if ($this->is('post')): ?>
 <div class="post-neighbors">
@@ -28,6 +28,7 @@ $options = \Widget\Options::alloc();
     <?php $this->theNext('<div class="newer"><small>下一篇 →</small>%s</div>'); ?>
 </div>
 <?php endif ?>
+<?php $this->need('comments.php'); ?>
 <?php else: ?>
 <div class="page-head"><h1><?= $this->is('404') ? '404' : '文章' ?></h1></div>
 <?php if (!$this->have()): ?><p class="muted">没有找到内容。</p><?php endif ?>

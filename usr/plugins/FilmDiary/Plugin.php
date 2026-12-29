@@ -15,7 +15,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
  *
  * @package FilmDiary
  * @author LightDiary
- * @version 0.3.7
+ * @version 0.4.0
  */
 class Plugin implements PluginInterface
 {

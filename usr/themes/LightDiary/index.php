@@ -4,7 +4,7 @@
  *
  * @package LightDiary
  * @author LightDiary
- * @version 0.3.7
+ * @version 0.4.0
  */
 use TypechoPlugin\FilmDiary\Plugin as Diary;
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
@@ -69,7 +69,7 @@ $payload['posts'] = array_values($posts);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= diaryHtml($options->title) ?></title>
 <meta name="theme-color" content="#101114">
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=6'); ?>">
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=7'); ?>">
 </head>
 <body>
 <?php $this->need('header.php'); ?>

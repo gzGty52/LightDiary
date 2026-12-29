@@ -14,7 +14,8 @@ $options = \Widget\Options::alloc();
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php $this->title(); ?> · <?= diaryHtml($options->title) ?></title>
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=6'); ?>">
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=7'); ?>">
+<script defer src="<?php $options->themeUrl('reader.js?v=2'); ?>"></script>
 <?php $this->header(); ?>
 </head>
 <body>
@@ -22,8 +23,9 @@ $options = \Widget\Options::alloc();
 <main><div class="page">
     <article class="standalone">
         <div class="page-head"><h1><?php $this->title(); ?></h1></div>
-        <div class="prose"><?php $this->content(); ?></div>
+        <div class="prose"><?= diaryArticleHtml($this) ?></div>
     </article>
+    <?php $this->need('comments.php'); ?>
 </div></main>
 <?php diaryFooter(); $this->footer(); ?>
 </body></html>

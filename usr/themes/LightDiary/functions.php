@@ -49,6 +49,8 @@ function themeConfig($form)
             '减少近期推荐', '每轮仍不重复。开启后，上一轮末尾推荐过的电影更晚出现，仅在当前标签页生效。'));
         $heading('站点信息', 'site-info');
     }
+    $form->addInput(new Radio('diaryComments', ['on'=>'开启', 'off'=>'关闭'], 'on',
+        '文章与独立页评论', '关闭后隐藏评论区并停止接收新评论，已有评论保留。开启时遵循每篇文章和页面的评论设置。'));
     $form->addInput(new Radio('diaryIcpDisplay', ['on'=>'显示', 'off'=>'隐藏'], 'on',
         '页脚备案信息', '关闭显示后，已填写的备案号仍会保留。'));
     $form->addInput(new Text('diaryIcp', null, '', 'ICP备案号',
@@ -98,7 +100,8 @@ function diaryPostSummary(string $opening): string
     $first = preg_split('/\R\s*\R/u', trim($opening), 2)[0];
     if ($markdown) $first = \Utils\Markdown::convert($first);
     $plain = trim(html_entity_decode(strip_tags($first), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-    return \Typecho\Common::subStr($plain, 0, 86, '…');
+    $plain = preg_replace('~\[/?(?:photos|notice)\]~', '', $plain);
+    return \Typecho\Common::subStr(trim($plain), 0, 86, '…');
 }
 
 function diaryFooter(): void
@@ -107,4 +110,63 @@ function diaryFooter(): void
     if ($options->diaryIcpDisplay === 'off') return;
     $icp = trim((string)$options->diaryIcp);
     if ($icp !== '') echo '<footer><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">' . diaryHtml($icp) . '</a></footer>';
+}
+
+// Typecho resolves the target article again before accepting a comment.
+function themeInit($archive): void
+{
+    if (!$archive->is('single')) return;
+    if (\Widget\Options::alloc()->diaryComments === 'off' || $archive->template === 'archives.php'
+        || (defined('LIGHTDIARY_READ_ONLY') && LIGHTDIARY_READ_ONLY)) {
+        $archive->allowComment = 0;
+    }
+}
+
+function threadedComments($comment, $options): void
+{
+    ?>
+    <li id="<?php $comment->theId(); ?>" class="comment-body">
+        <div class="comment-byline">
+            <strong><?php $comment->author(false); ?></strong>
+            <time><?php $comment->date('Y.m.d'); ?></time>
+            <?php $comment->reply('回复'); ?>
+        </div>
+        <?php if ($comment->status !== 'approved'): ?><small>等待审核</small><?php endif ?>
+        <div class="comment-content"><?php $comment->content(); ?></div>
+        <?php if ($comment->children) $comment->threadedComments(); ?>
+    </li>
+    <?php
+}
+
+// Reuse the owner's original VOID images if present. No external image service.
+function diaryArticleHtml($article): string
+{
+    $html = (string)$article->content;
+    if ($article->hidden || !str_contains($html, ':')) return $html;
+    $groups = [':'=>'paopao', '@'=>'aru', '&'=>'quyin', '$'=>'2233', '!'=>'mihoyo'];
+    $emoji = ['扶额'=>'🤦', '睡觉'=>'😴', '交给我吧'=>'🫡', '卖萌'=>'🥺', '第一'=>'🥇',
+        '吃惊'=>'😮', '耶'=>'✌️', '吃瓜'=>'🍉', '无奈'=>'😑', '赞一个'=>'👍', '吐血'=>'😵',
+        '不愧是我'=>'😎', '吐血倒地'=>'😵', '疑问'=>'🤔', '生气'=>'😠', '喝水'=>'🥤', '扇耳光'=>'🖐️'];
+    $parts = preg_split('~(<(?:pre|code|script|style|textarea)\b[^>]*>.*?</(?:pre|code|script|style|textarea)>|<[^>]+>)~is',
+        $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if (!$parts) return $html;
+    foreach ($parts as $i => $text) {
+        if ($i % 2 || !str_contains($text, ':')) continue;
+        $parts[$i] = preg_replace_callback('~:([:@&$!]|&amp;)\(\s*([\p{Han}a-zA-Z0-9_]{1,36})\s*\)~u',
+            static function ($match) use ($groups, $emoji) {
+                $group = $groups[html_entity_decode($match[1])];
+                $name = $match[2];
+                $file = $group . '/' . str_replace('%', '', rawurlencode($name))
+                    . (in_array($group, ['aru', 'paopao'], true) ? '_2x.png' : '.png');
+                foreach (['usr/uploads/void-emoji/', 'usr/themes/VOID/assets/libs/owo/biaoqing/'] as $dir) {
+                    if (is_file(__TYPECHO_ROOT_DIR__ . '/' . $dir . $file)) {
+                        $src = \Typecho\Common::url($dir . $file, \Widget\Options::alloc()->siteUrl);
+                        return '<img class="diary-emoji" src="' . diaryHtml($src) . '" alt="' . diaryHtml($name) . '">';
+                    }
+                }
+                $label = str_contains($name, '_') ? substr($name, strrpos($name, '_') + 1) : $name;
+                return $emoji[$label] ?? $match[0];
+            }, $text) ?? $text;
+    }
+    return implode('', $parts);
 }
