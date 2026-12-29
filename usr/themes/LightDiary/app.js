@@ -174,6 +174,14 @@ function bindWishSearch(){
  }
 }
 
+function postEntry(post){
+ const image=films[post.id]?.poster
+ return '<a class="row post-entry" href="'+esc(post.url)+'"><div>'+
+  '<time datetime="'+esc(post.date)+'">'+esc(post.date.replaceAll('-','.'))+'</time>'+
+  '<h2>'+esc(post.title)+'</h2>'+(post.summary?'<p>'+esc(post.summary)+'</p>':'')+
+  '</div>'+(image?poster(post.id):'')+'</a>'
+}
+
 function render(){
  const [view]=location.hash.slice(1).split('/')
 
@@ -185,9 +193,10 @@ function render(){
   if(page){location.replace(page.href);return}
  }
  if(view==='articles')html=pageHead('文章',owner?action('write','写文章'):'')+
-  (data.posts.map(post=>'<a class="row" href="'+esc(post.url)+'"><span>'+esc(post.title)+'<small>'+esc(post.date)+'</small></span></a>').join('')||(data.morePosts?'':'<p class="muted">还没有文章。</p>'))+
+  (data.posts.map(postEntry).join('')||(data.morePosts?'':'<p class="muted">还没有文章。</p>'))+
   (data.morePosts?'<a class="row" href="'+esc(data.morePosts)+'">更早的文章</a>':'')
  document.body.classList.toggle('recap',view==='year')
+ document.body.classList.toggle('articles',view==='articles')
  document.body.classList.toggle('screening',!html)
  main.innerHTML=html?'<div class="page">'+html+'</div>':home()
  if(view==='wish')bindWishSearch()

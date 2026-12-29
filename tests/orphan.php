@@ -16,4 +16,18 @@ $add = $db->prepare("INSERT INTO {$prefix}contents (title,slug,created,modified,
                      VALUES (?,?,?,?,1,'post','publish','fixture')");
 $db->beginTransaction();
 for ($i=1; $i<=101; ++$i) $add->execute(["older-$i","older-$i",1000000000+$i,1000000000+$i]);
+$markdown = <<<'MD'
+<!--markdown-->一段**摘要**。
+
+## 正文
+
+### 示例
+
+```javascript
+const count = 42;
+```
+
+## 结语
+MD;
+$db->prepare("UPDATE {$prefix}contents SET text = ? WHERE slug = 'older-101'")->execute([$markdown]);
 $db->commit();

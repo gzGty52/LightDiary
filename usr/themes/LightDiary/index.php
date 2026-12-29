@@ -46,6 +46,13 @@ while ($recent->next()) {
         'date'=>$recent->date->format('Y-m-d'), 'id'=>0, 'url'=>$recent->permalink];
 }
 if ($posts) {
+    // Typecho Recent omits the body. Fetch only short openings for the visible posts.
+    $openings = $db->select('cid', ['SUBSTR(text, 1, 375)'=>'opening'])->from('table.contents')
+        ->where('cid IN ?', array_keys($posts))->where('status = ?', 'publish')
+        ->where("(password IS NULL OR password = '')");
+    foreach ($db->fetchAll($openings) as $row) {
+        $posts[$row['cid']]['summary'] = diaryPostSummary((string)$row['opening']);
+    }
     $fields = $db->select('cid','str_value','int_value')->from('table.fields')
         ->where('name = ?', 'filmId')->where('cid IN ?', array_keys($posts));
     foreach ($db->fetchAll($fields) as $row) {
@@ -62,7 +69,7 @@ $payload['posts'] = array_values($posts);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= diaryHtml($options->title) ?></title>
 <meta name="theme-color" content="#101114">
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css'); ?>">
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=6'); ?>">
 </head>
 <body>
 <?php $this->need('header.php'); ?>
@@ -76,5 +83,5 @@ $payload['posts'] = array_values($posts);
 <?php diaryFooter(); ?>
 <dialog aria-labelledby="modalName"><div class="inside"></div></dialog>
 <script type="application/json" id="diary-data"><?= json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE) ?></script>
-<script src="<?php $options->themeUrl('app.js?v=5'); ?>"></script>
+<script src="<?php $options->themeUrl('app.js?v=6'); ?>"></script>
 </body></html>

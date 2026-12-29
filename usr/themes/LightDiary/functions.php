@@ -89,6 +89,18 @@ function diaryHtml($s): string
     return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+// Only format the opening paragraph, even when the post contains a long code listing.
+function diaryPostSummary(string $opening): string
+{
+    $markdown = str_starts_with($opening, '<!--markdown-->');
+    if ($markdown) $opening = substr($opening, 15);
+    $opening = explode('<!--more-->', $opening, 2)[0];
+    $first = preg_split('/\R\s*\R/u', trim($opening), 2)[0];
+    if ($markdown) $first = \Utils\Markdown::convert($first);
+    $plain = trim(html_entity_decode(strip_tags($first), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    return \Typecho\Common::subStr($plain, 0, 86, '…');
+}
+
 function diaryFooter(): void
 {
     $options = \Widget\Options::alloc();

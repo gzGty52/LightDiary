@@ -14,7 +14,7 @@ $options = \Widget\Options::alloc();
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php $this->title(); ?> · <?= diaryHtml($options->title) ?></title>
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css'); ?>">
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=6'); ?>">
 <?php $this->header(); ?>
 </head>
 <body>
