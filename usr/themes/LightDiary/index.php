@@ -4,7 +4,7 @@
  *
  * @package LightDiary
  * @author LightDiary
- * @version 0.3.5
+ * @version 0.3.6
  */
 use TypechoPlugin\FilmDiary\Plugin as Diary;
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;

@@ -26,6 +26,12 @@
 
 在「控制台 → 外观 → 设置外观 → 首页推荐」中，可以选择优先推荐早加入的电影，或降低最近五次推荐在下一轮初期出现的概率。两项默认关闭。每个标签页单独记住抽片进度。清单不变且会话存储可用时，同一轮不重复。只有一部可选时会固定展示它。
 
+## 文章阅读
+
+近期文章列表会提取首段作为摘要。关联电影有公开海报时，列表会在文章旁显示海报。文章正文中二级和三级标题合计达到 3 个时，宽度至少为 1240 像素的窗口会在右侧显示目录。点击目录可跳转到相应小节。
+
+在 Markdown 代码块的起始标记后写上语言名（如 `javascript` 或 `python`），主题会按需加载本站的代码高亮脚本。
+
 ## 电影资料与评分
 
 **手动录入**不需要 API 凭据。**在线导入**需要 PHP cURL。海报缓存需要 GD 的 JPEG 支持和可写的 `usr/uploads`，在后台保存凭据需要 PHP Sodium。
@@ -54,13 +60,13 @@
 
 先在副本上检查原文章的链接、图片、权限和短代码。当前版本没有评论界面、旧 VOID 短代码适配、单次观影记录的编辑删除或读书模块。公开电影列表和历史记录会随首页加载，海报按需加载。首页按站点分页大小载入约 100 篇近期文章，电影弹窗展示其中的关联影评。更早的文章从文章列表末尾进入归档查看。
 
-- 从 0.3.3 或 0.3.4 升级到 0.3.5 时，覆盖对应的插件和主题目录即可，无需改动数据库。
+- 从 0.3.3、0.3.4 或 0.3.5 升级到 0.3.6 时，覆盖对应的插件和主题目录即可，无需改动数据库。
 - 从 0.2.1 升级时，将原「关于」页面改为「通用独立页」，保留原缩略名。确认新页面正常后，可移除旧版的 `about.php` 和 `dusk.webp`。更早版本请先把主题设置中的关于文案复制到独立页面，再保存设置。
 - 插件会创建带站点前缀的 `diary_movies` 和 `diary_logs` 两张表。请同时备份数据库、`usr/uploads/film-diary` 和原站文件。回退时先切回原主题，再停用插件。停用不会删除这两张表。
 - 生产站请启用 HTTPS，禁止上传目录执行脚本。页面缓存应跳过登录会话、后台及 action 路由。大流量攻击需在主机商、上游防护或 CDN 层处理。
 
 ## 许可与资料来源
 
-项目原创代码采用 [GPL-2.0-only](../LICENSE)。`usr/themes/LightDiary/tmdb.svg` 仅用于标明资料来源。TMDB 标志、电影资料和海报的权利属于各自权利人，未纳入项目的 GPL 授权。使用相关服务时请遵守 [TMDB 的要求](https://developer.themoviedb.org/docs/faq) 和 [豆瓣的使用说明](https://www.douban.com/about/legal)。
+项目原创代码采用 [GPL-2.0-only](../LICENSE)。随包附带的 Highlight.js 11.11.1 使用 [BSD-3-Clause 许可](../usr/themes/LightDiary/highlight.LICENSE)。`usr/themes/LightDiary/tmdb.svg` 仅用于标明资料来源。TMDB 标志、电影资料和海报的权利属于各自权利人，未纳入项目的 GPL 授权。使用相关服务时请遵守 [TMDB 的要求](https://developer.themoviedb.org/docs/faq) 和 [豆瓣的使用说明](https://www.douban.com/about/legal)。
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
