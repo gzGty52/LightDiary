@@ -14,7 +14,11 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
    // Forward requests through docker exec so the test site has no network interface on the host.
    await p.route('**/*',async route=>{
     const req=route.request(), url=req.url()
+    if(url.startsWith('https://avatar.example.test/avatar/') && req.resourceType()==='image')
+     return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>'})
     if(!url.startsWith(base)){errors.push(url);return route.abort()}
+    if(!owner && url===base+'usr/uploads/void-emoji/picker.json')
+     return route.fulfill({json:{}})
     const args=['exec',process.env.DIARY_TEST_CONTAINER,'curl','-sSi']
     if(owner)args.push('-b','/tmp/owner')
     if(req.method()==='POST'){
@@ -116,6 +120,9 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
    assert.equal(await p.locator('.post-outline a').first().isVisible(),p.viewportSize().width>=1240)
    assert.ok(await p.locator('.post-neighbors a').count())
    assert.equal(await p.locator('.diary-notice strong').innerText(),'测试提示')
+   assert.equal(await p.locator('.diary-notice').count(),2)
+   assert.equal(await p.locator('.diary-notice').last().innerText(),'第二条')
+   assert.equal(await p.locator('.diary-notice + p').last().innerText(),'提示后的正文')
    assert.equal(await p.locator('.diary-photos .image-zoom').count(),2)
    assert.match(await p.locator('.prose').innerText(),/🍉 😑/)
    assert.match(await p.locator('.prose pre').last().innerText(),/:@\(无奈\)/)
@@ -128,10 +135,40 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
    assert.equal(await p.locator('.archive-years section>a').count(),102)
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.body.clientWidth))
    await p.goto(firstPost)
+   assert.deepEqual(await titlePosition(),layout)
+   const form=p.locator('#comment-form')
+   const aboveList=()=>form.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.comment-list').getBoundingClientRect().top)
+   assert.ok(await aboveList())
+   if(owner){
+    assert.equal(await form.locator('.comment-fields').count(),0)
+    assert.equal(await form.locator('.comment-identity a[href$="/admin/profile.php"]').innerText(),'testsite')
+    assert.equal(await form.locator('a[href*="/action/logout"]').innerText(),'退出')
+   }else{
+    const fields=form.locator('.comment-fields input')
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(el=>el.name)),['author','mail','url'])
+    assert.ok(await fields.first().evaluate(el=>el.required))
+    assert.ok(await fields.last().evaluate(el=>!el.required))
+    assert.ok(await fields.last().evaluate(el=>el.getBoundingClientRect().bottom<=el.form.querySelector('textarea').getBoundingClientRect().top))
+    await form.locator('[name=author]').fill('读者')
+    await form.locator('[name=mail]').fill('reader@example.com')
+   }
+   const avatar=p.locator('.comment-avatar img.avatar').first()
+   assert.match(await avatar.getAttribute('src'),/^https:\/\/avatar\.example\.test\/avatar\/[a-f0-9]*\?s=64&/)
+   assert.equal(await avatar.evaluate(el=>el.offsetWidth),46)
+   assert.equal(await avatar.evaluate(el=>el.closest('a')?.href),'https://reader.example.org/blog/')
+   assert.match(await p.locator('#comment-1 .comment-content').first().innerText(),/🍉/)
    await p.click('.comment-byline a')
    assert.equal(await p.locator('#comment-form [name=parent]').inputValue(),'1')
+   const text=form.locator('textarea')
+   await text.fill('读者回复测试')
+   await text.evaluate(el=>el.setSelectionRange(2,2))
+   await form.locator('.emoji-toggle').click()
+   await form.locator('.emoji-items button').first().click()
+   assert.equal(await text.inputValue(),owner?'读者:@(高兴)回复测试':'读者😀回复测试')
+   assert.ok(await form.locator('#comment-emoji').isHidden())
+   assert.equal(await form.locator('[name=parent]').inputValue(),'1')
    if(owner){
-    await p.fill('#comment-form textarea','读者回复测试')
+    await text.fill('读者回复测试 :@(无奈) :@(高兴)')
     await p.keyboard.press('End')
     const {url,body}=await p.locator('#comment-form').evaluate(form=>({
      url:form.action,body:new URLSearchParams(new FormData(form)).toString()
@@ -141,11 +178,20 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
     assert.match(result.stdout,/^30[23]$/)
     await p.reload()
     await p.waitForSelector('.comment-list .comment-list .comment-content:has-text("读者回复测试")')
+    assert.match(await p.locator('.comment-list .comment-list .comment-content').innerText(),/😑/)
+    const emoji=p.locator('.comment-list .comment-list .comment-content img.diary-emoji')
+    assert.equal(await emoji.getAttribute('alt'),'高兴')
+    assert.ok(await emoji.evaluate(async el=>{await el.decode();return el.naturalWidth>0}))
+    assert.ok(await p.locator('.comment-list .comment-list span.comment-avatar.is-owner img').count())
     await p.locator('.comment-byline a').first().click()
    }
    await p.click('#cancel-comment-reply-link')
    assert.equal(await p.locator('#comment-form [name=parent]').count(),0)
-   assert.deepEqual(await titlePosition(),layout)
+   assert.ok(await aboveList())
+   if(!owner){
+    assert.equal(await form.locator('[name=author]').inputValue(),'读者')
+    assert.equal(await form.locator('[name=mail]').inputValue(),'reader@example.com')
+   }
    await p.goto(base+'#wish')
    await p.waitForSelector('.wish-toggle')
    assert.deepEqual(await titlePosition(),layout)

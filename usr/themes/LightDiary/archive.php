@@ -8,9 +8,9 @@ $options = \Widget\Options::alloc();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<?php if ($this->is('single')): ?><script defer src="<?php $options->themeUrl('reader.js?v=2'); ?>"></script><?php endif ?>
+<?php if ($this->is('single')): ?><script defer src="<?php $options->themeUrl('reader.js?v=3'); ?>"></script><?php endif ?>
 <title><?php if ($this->is('single')) { $this->title(); echo ' · '; } echo diaryHtml($options->title); ?></title>
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=7'); ?>">
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=10'); ?>">
 <?php $this->header(); ?>
 </head>
 <body>

@@ -14,8 +14,8 @@ $options = \Widget\Options::alloc();
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php $this->title(); ?> · <?= diaryHtml($options->title) ?></title>
-<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=7'); ?>">
-<script defer src="<?php $options->themeUrl('reader.js?v=2'); ?>"></script>
+<link rel="stylesheet" href="<?php $options->themeUrl('style.css?v=10'); ?>">
+<script defer src="<?php $options->themeUrl('reader.js?v=3'); ?>"></script>
 <?php $this->header(); ?>
 </head>
 <body>

@@ -15,6 +15,12 @@ $db->exec("INSERT INTO {$prefix}diary_logs (movie, watched, kind, stars, note, s
 $add = $db->prepare("INSERT INTO {$prefix}contents (title,slug,created,modified,authorId,type,status,text)
                      VALUES (?,?,?,?,1,'post','publish','fixture')");
 $db->beginTransaction();
+$db->exec("UPDATE {$prefix}comments SET url='https://reader.example.org/blog/', text=':&(蛆音娘_吃瓜)' WHERE coid=1");
+$db->exec("UPDATE {$prefix}users SET url='' WHERE uid=1");
+$pack = '/app/usr/uploads/void-emoji';
+mkdir($pack . '/aru', 0755, true);
+file_put_contents($pack . '/picker.json', '{"阿鲁":[[":@(高兴)","aru/E9AB98E585B4_2x.png"]]}');
+imagepng(imagecreatetruecolor(8, 8), $pack . '/aru/E9AB98E585B4_2x.png');
 for ($i=1; $i<=101; ++$i) $add->execute(["older-$i","older-$i",1000000000+$i,1000000000+$i]);
 $markdown = <<<'MD'
 <!--markdown-->一段**摘要**。
@@ -27,7 +33,7 @@ $markdown = <<<'MD'
 const count = 42;
 ```
 
-[notice] **测试提示** [/notice]
+提示前的正文<br>[notice] **测试提示** [/notice]<br>[notice]第二条[/notice]<br>提示后的正文
 
 [photos]
 ![第一张](/usr/themes/LightDiary/tmdb.svg)

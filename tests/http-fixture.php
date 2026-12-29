@@ -2,6 +2,7 @@
 namespace TypechoPlugin\FilmDiary;
 // Offline test container only. No outbound traffic and no third-party secrets.
 if (PHP_SAPI !== 'cli-server') exit;
+define('__TYPECHO_GRAVATAR_PREFIX__', 'https://avatar.example.test/avatar/');
 // Commit a competing change on a second connection during the mocked HTTP request.
 function concurrentWrite(string $sql, array $params): void {
     if (getenv('TYPECHO_DB_ADAPTER') === 'Pdo_SQLite') {

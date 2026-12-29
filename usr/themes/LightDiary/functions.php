@@ -124,15 +124,28 @@ function themeInit($archive): void
 
 function threadedComments($comment, $options): void
 {
+    $site = trim((string)$comment->url);
+    $linked = \Widget\Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $site)
+        && filter_var($site, FILTER_VALIDATE_URL);
+    $avatar = 'comment-avatar' . ($comment->authorId && $comment->authorId == $comment->ownerId ? ' is-owner' : '');
     ?>
     <li id="<?php $comment->theId(); ?>" class="comment-body">
-        <div class="comment-byline">
-            <strong><?php $comment->author(false); ?></strong>
-            <time><?php $comment->date('Y.m.d'); ?></time>
-            <?php $comment->reply('回复'); ?>
+        <div class="comment-entry">
+            <?php if ($linked): ?>
+                <a class="<?= $avatar ?>" href="<?= diaryHtml($site) ?>" target="_blank" rel="ugc nofollow noopener noreferrer" aria-label="访问 <?= diaryHtml($comment->author) ?> 的网站（新标签页）"><?php $comment->gravatar(64, 'mp'); ?></a>
+            <?php else: ?>
+                <span class="<?= $avatar ?>"><?php $comment->gravatar(64, 'mp'); ?></span>
+            <?php endif ?>
+            <div class="comment-main">
+                <div class="comment-byline">
+                    <strong><?php $comment->author(false); ?></strong>
+                    <time><?php $comment->date('Y.m.d H:i'); ?></time>
+                    <?php $comment->reply('回复'); ?>
+                </div>
+                <?php if ($comment->status !== 'approved'): ?><small>等待审核</small><?php endif ?>
+                <div class="comment-content"><?= diaryEmojiHtml((string)$comment->content) ?></div>
+            </div>
         </div>
-        <?php if ($comment->status !== 'approved'): ?><small>等待审核</small><?php endif ?>
-        <div class="comment-content"><?php $comment->content(); ?></div>
         <?php if ($comment->children) $comment->threadedComments(); ?>
     </li>
     <?php
@@ -142,7 +155,12 @@ function threadedComments($comment, $options): void
 function diaryArticleHtml($article): string
 {
     $html = (string)$article->content;
-    if ($article->hidden || !str_contains($html, ':')) return $html;
+    return $article->hidden ? $html : diaryEmojiHtml($html);
+}
+
+function diaryEmojiHtml(string $html): string
+{
+    if (!str_contains($html, ':')) return $html;
     $groups = [':'=>'paopao', '@'=>'aru', '&'=>'quyin', '$'=>'2233', '!'=>'mihoyo'];
     $emoji = ['扶额'=>'🤦', '睡觉'=>'😴', '交给我吧'=>'🫡', '卖萌'=>'🥺', '第一'=>'🥇',
         '吃惊'=>'😮', '耶'=>'✌️', '吃瓜'=>'🍉', '无奈'=>'😑', '赞一个'=>'👍', '吐血'=>'😵',

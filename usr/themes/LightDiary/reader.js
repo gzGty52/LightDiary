@@ -2,6 +2,23 @@
  const prose=document.querySelector('article .prose')
  if(!prose)return
 
+ // VOID notices can share a paragraph with adjacent text or other notices.
+ // Split only at line breaks directly outside the shortcode, never in code.
+ for(const paragraph of prose.querySelectorAll('p')){
+  if(!paragraph.textContent.includes('[notice]'))continue
+  let current=paragraph
+  for(const br of paragraph.querySelectorAll(':scope > br')){
+   const before=br.previousSibling,after=br.nextSibling
+   if(!before?.data?.trimEnd().endsWith('[/notice]') &&
+      !after?.data?.trimStart().startsWith('[notice]'))continue
+   const next=document.createElement('p')
+   while(br.nextSibling)next.append(br.nextSibling)
+   br.remove()
+   current.after(next)
+   current=next
+  }
+ }
+
  // Work on rendered paragraphs so examples in code and inline formatting survive.
  for(const start of prose.querySelectorAll('p')){
   const first=start.firstChild
