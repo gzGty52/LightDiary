@@ -114,9 +114,16 @@ function journal(){
   const summary='<div class="summary"><h2 class="year">'+label(y)+'</h2><p>'+count+' 部电影　·　'+logs.length+' 次观看　·　'+repeats+' 次重看</p></div>'
   const timeline=[...months].map(([m,entries])=>{
    const month=m?Number(m)+' 月':y==='unknown'?'':'月份不详'
+   // Newest first. Only collapse viewings with a known month, never the history.
+   const firstWatches=new Set(entries.filter(l=>l.k==='首看').map(l=>l.id))
+   const shown=new Set()
    const tiles=entries.map(l=>{
-    const info=films[l.id].title+' · '+dateLabel(l.d)+' · '+l.k
-    const mark=l.k==='首看'?'<span class="first-watch" aria-hidden="true">首看</span>':''
+    if(m && shown.has(l.id))return ''
+    shown.add(l.id)
+    const hasFirst=m?firstWatches.has(l.id):l.k==='首看'
+    const info=films[l.id].title+' · '+dateLabel(l.d)+' · '+l.k+
+     (hasFirst && l.k!=='首看'?' · 当月含首看':'')
+    const mark=hasFirst?'<span class="first-watch" aria-hidden="true">首看</span>':''
     return '<button class="frame" data-a="viewing:'+slots.get(l)+'" title="'+esc(info)+'" aria-label="'+esc(info)+'">'+
      poster(l.id)+mark+'</button>'
    }).join('')

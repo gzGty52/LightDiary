@@ -75,7 +75,8 @@ const calls=async()=> (await run('docker',['exec',process.env.DIARY_TEST_CONTAIN
    assert.match(order[3],/^2016 年 · 首看/)
    assert.match(order[4],/^日期不详/)
    await p.keyboard.press('Escape')
-   for(const i of [3,4,1]){
+   assert.equal(await p.locator('.frame').count(),4)
+   for(const i of [1,2,3]){
     await p.locator('.frame').nth(i).click()
     assert.deepEqual(await dates(),order)
     await p.keyboard.press('Escape')

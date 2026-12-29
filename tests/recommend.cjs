@@ -46,6 +46,35 @@ const script=require('node:fs').readFileSync('usr/themes/LightDiary/app.js','utf
   await p.locator('.frame').first().click()
   assert.equal(await p.locator('#modalName').innerText(),'电影2')
   await p.keyboard.press('Escape')
+  await load(rules,[
+   {id:1,d:'2026-03-02',k:'首看'},
+   {id:2,d:'2026-03-11',k:'首看'},
+   {id:1,d:'2026-04-04',k:'重看'},
+   {id:1,d:'2026-03-20',k:'重看'}
+  ])
+  await p.goto('https://fixture.invalid/#year')
+  await p.waitForSelector('.frame')
+  assert.deepEqual(await p.locator('.frame').evaluateAll(nodes=>nodes.map(el=>el.title)),[
+   '电影1 · 2026 年 04 月 04 日 · 重看',
+   '电影1 · 2026 年 03 月 20 日 · 重看 · 当月含首看',
+   '电影2 · 2026 年 03 月 11 日 · 首看'
+  ])
+  assert.match(await p.locator('.summary').innerText(),/2 部电影\s*·\s*4 次观看\s*·\s*2 次重看/)
+  assert.deepEqual(await p.locator('.frame').evaluateAll(nodes=>nodes.map(el=>!!el.querySelector('.first-watch'))),
+   [false,true,true])
+  await p.locator('.frame').nth(1).click()
+  assert.equal(await p.locator('.review').count(),3)
+  await p.keyboard.press('Escape')
+  await load(rules,[
+   {id:1,d:'2025',k:'重看'},{id:1,d:'2025',k:'首看'},
+   {id:2,d:'',k:'重看'},{id:2,d:'',k:'首看'}
+  ])
+  await p.goto('https://fixture.invalid/#year')
+  await p.waitForSelector('.frame')
+  assert.equal(await p.locator('.frame').count(),4)
+  assert.equal(await p.locator('.frame[title$="重看"] .first-watch').count(),0)
+  assert.equal(await p.locator('.first-watch').count(),2)
+  console.log('Monthly posters retain first-watch marks without merging undated history')
   const bad=[{id:1,d:'<b>2025',k:'<i>旧记录</i>',r:-1},{id:1,d:'',k:'重看',r:99}]
   await load(rules,bad)
   await p.goto('https://fixture.invalid/#year')
