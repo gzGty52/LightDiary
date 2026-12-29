@@ -32,6 +32,30 @@ function themeConfig($form)
             if ($status === '服务器已配置') $field->input->setAttribute('disabled','disabled');
             // Keep credentials out of Typecho's form history and theme option JSON.
             $form->addItem($field);
+            if ($provider === 'tmdb') {
+                $form->addInput(new Radio('diaryTmdbMode', [
+                    'default'=>'默认接口（api.themoviedb.org）',
+                    'backup'=>'备用接口（api.tmdb.org）',
+                    'custom'=>'自定义镜像',
+                ], 'default', 'TMDB 接口地址', '影响电影搜索、导入和刷新。海报仍从 image.tmdb.org 下载。'));
+                $mirror = new Text('diaryTmdbMirror', null, '', '自定义镜像地址',
+                    '仅填写你信任的 HTTPS 地址，镜像会收到 TMDB 凭据。可带路径前缀，末尾的 /3 可省略。');
+                $mirror->input->setAttribute('placeholder', 'https://mirror.example.com')->setAttribute('maxlength', '512');
+                $form->addInput($mirror);
+                $form->addItem((new Layout('script'))->html(<<<'JS'
+(() => {
+    const input = document.querySelector('input[name="diaryTmdbMirror"]');
+    const modes = input.form.elements.diaryTmdbMode;
+    function sync() {
+        input.required = modes.value === 'custom';
+        input.disabled = !input.required;
+        input.closest('.typecho-option').hidden = !input.required;
+    }
+    for (const mode of modes) mode.addEventListener('change', sync);
+    sync();
+})();
+JS));
+            }
         }
         $heading('抓取流控', 'film-limits');
         $select = static function ($name, $label, $items, $default, $unit, $hint) use ($form) {
@@ -61,6 +85,9 @@ function themeConfigHandle(array $settings, bool $isInit): void
 {
     if (!$isInit && class_exists(FilmSettings::class)) {
         try {
+            $settings['diaryTmdbMirror'] = ($settings['diaryTmdbMode'] ?? '') === 'custom'
+                ? FilmSettings::mirrorUrl((string)($settings['diaryTmdbMirror'] ?? ''))
+                : (string)\Widget\Options::alloc()->diaryTmdbMirror;
             FilmSettings::saveKeys($_POST);
         } catch (DomainException $error) {
             \Widget\Notice::alloc()->set($error->getMessage(), 'error');

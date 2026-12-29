@@ -5,6 +5,7 @@ if (PHP_SAPI !== 'cli') exit;
 define('__TYPECHO_ROOT_DIR__', '/app');
 define('TMDB_READ_TOKEN', bin2hex(random_bytes(12)));
 class Settings {
+    public static function tmdbEndpoint() { return ['https://api.themoviedb.org/3', []]; }
     public static function credential($provider) { return TMDB_READ_TOKEN; }
     public static function flow() { return ['limit'=>12, 'pause'=>5]; }
     public static function stateDirectory() { return sys_get_temp_dir() . '/film-diary-unit'; }

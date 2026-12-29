@@ -56,8 +56,9 @@ final class Remote
                 }
             };
             $persist();
+            [$tmdbBase, $resolve] = $service === 'tmdb' ? Settings::tmdbEndpoint() : [null, []];
             $base = match ($service) {
-                'tmdb'=>'https://api.themoviedb.org/3',
+                'tmdb'=>$tmdbBase,
                 'image'=>'https://image.tmdb.org/t/p/w500',
                 'douban'=>'https://api.douban.com/v2/movie',
                 'wikidata'=>'https://www.wikidata.org/wiki/Special:EntityData',
@@ -76,10 +77,11 @@ final class Remote
                 $headers[] = 'Authorization: Bearer ' . $token;
             }
             $ch = curl_init($base . $path);
+            if ($resolve) curl_setopt($ch, CURLOPT_RESOLVE, $resolve);
             $body = '';
             $retry = 0;
             curl_setopt_array($ch, [
-                CURLOPT_USERAGENT=>'FilmDiary/0.4.0 (personal film library)', CURLOPT_ENCODING=>'',
+                CURLOPT_USERAGENT=>'FilmDiary/0.4.1 (personal film library)', CURLOPT_ENCODING=>'',
                 CURLOPT_FOLLOWLOCATION=>false, CURLOPT_CONNECTTIMEOUT=>3, CURLOPT_TIMEOUT=>9,
                 CURLOPT_HTTPHEADER=>$headers,
                 CURLOPT_HEADERFUNCTION=>static function ($ch, $header) use (&$retry) {
@@ -112,6 +114,7 @@ final class Remote
             }
             if ($status === 401 || $status === 403) throw new DomainException("{$label}拒绝访问，请检查凭据和接口权限。", 403);
             if ($status === 404 && $provider === 'douban') throw new DomainException('未匹配到豆瓣条目，请检查关联编号。', 404);
+            if ($service === 'tmdb' && !$status) throw new DomainException('无法连接 TMDB，可在「设置外观」中切换 TMDB 接口地址。');
             if (!$ok || $status !== 200) throw new DomainException("{$label}请求失败，已保留原数据。");
             return $body;
         } finally {

@@ -14,6 +14,35 @@ final class Settings
     public const GAPS = [1, 2, 3, 5, 10, 15, 30];
     public const PAUSES = [5, 10, 15, 30, 60];
 
+    public static function mirrorUrl(string $input): string
+    {
+        $url = rtrim(trim($input), '/');
+        if (strlen($url) > 512 || !preg_match('~^https://([a-z0-9.-]+\.[a-z]{2,})(?:/[a-z0-9_-]+)*$~iD', $url, $parts)
+            || !filter_var($parts[1], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+            throw new DomainException('请填写有效的 HTTPS 镜像域名，可带路径前缀，不要填写密钥、端口或查询参数。');
+        }
+        return str_ends_with($url, '/3') ? $url : $url . '/3';
+    }
+
+    public static function tmdbEndpoint(): array
+    {
+        $options = Options::alloc();
+        if ($options->diaryTmdbMode === 'backup') return ['https://api.tmdb.org/3', []];
+        if ($options->diaryTmdbMode !== 'custom') return ['https://api.themoviedb.org/3', []];
+
+        $base = self::mirrorUrl((string)$options->diaryTmdbMirror);
+        $host = parse_url($base, PHP_URL_HOST);
+        // Pin cURL to the public address we checked, keeping TLS verification on the hostname.
+        $flags = defined('FILTER_FLAG_GLOBAL_RANGE') ? FILTER_FLAG_GLOBAL_RANGE : FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+        foreach (@dns_get_record($host, DNS_A | DNS_AAAA) ?: [] as $record) {
+            $ip = $record['ip'] ?? $record['ipv6'] ?? '';
+            if (!filter_var($ip, FILTER_VALIDATE_IP, $flags)) continue;
+            $address = str_contains($ip, ':') ? "[$ip]" : $ip;
+            return [$base, ["$host:443:$address"]];
+        }
+        throw new DomainException('TMDB 镜像域名未解析到公网地址，请检查设置。');
+    }
+
     public static function stateDirectory(): string
     {
         return sys_get_temp_dir() . '/film-diary-' . hash('sha256', __TYPECHO_ROOT_DIR__ . Options::alloc()->secret);

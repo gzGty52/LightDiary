@@ -122,6 +122,23 @@ if __name__ == '__main__':
     config(diaryKey_tmdb='test-token-only',diaryKey_douban='test-douban-key')
     config()
     assert action('search',title='test')['results'][0]['title']=='归途'
+    def search_host(expected):
+        assert action('search',title='test')['results'][0]['title']=='归途'
+        log=subprocess.check_output(['docker','exec',os.environ['DIARY_TEST_CONTAINER'],'tail','-1','/tmp/test-calls'])
+        assert log.decode().strip()==expected
+    config(diaryTmdbMode='backup')
+    search_host('api.tmdb.org /3/search/movie')
+    for bad in ['', 'http://mirror.example.org','https://mirror.example.org?api_key=bad','https://127.0.0.1']:
+        config(diaryTmdbMode='custom',diaryTmdbMirror=bad,diaryRemove_tmdb='1')
+    search_host('api.tmdb.org /3/search/movie')
+    config(diaryTmdbMode='custom',diaryTmdbMirror='https://private.example.org')
+    assert '公网地址' in action('search',400,title='test')['error']
+    config(diaryTmdbMode='custom',diaryTmdbMirror='https://mirror.example.org/tmdb/')
+    search_host('mirror.example.org /tmdb/3/search/movie')
+    config(diaryTmdbMode='default')
+    assert 'https://mirror.example.org/tmdb/3' in request(settings)
+    search_host('api.themoviedb.org /3/search/movie')
+    print('TMDB default, backup, custom mirror and invalid settings passed')
     for page in [request(settings),request(controls['manage']),request('/',guest=True)]:
         assert 'test-token-only' not in page and 'test-douban-key' not in page
     assert '已保存' in request(settings)

@@ -14,7 +14,11 @@ function concurrentWrite(string $sql, array $params): void {
     }
     $db->prepare(str_replace('{movies}', $table, $sql))->execute($params);
 }
+function dns_get_record($host,$type) {
+    return [['ip'=>$host === 'mirror.example.org' ? '1.1.1.1' : '127.0.0.1']];
+}
 function curl_init($url) { return (object)['url'=>$url,'status'=>200]; }
+function curl_setopt($ch,$option,$value) { $ch->extra[$option]=$value; }
 function curl_setopt_array($ch,$options) { $ch->options=$options; }
 function curl_getinfo($ch,$code) { return $ch->status; }
 function curl_exec($ch) {
@@ -22,7 +26,10 @@ function curl_exec($ch) {
     $path=parse_url($ch->url, PHP_URL_PATH);
     $headers=$ch->options[CURLOPT_HTTPHEADER];
     file_put_contents('/tmp/test-calls',"$host $path\n",FILE_APPEND);
-    if ($host === 'api.themoviedb.org') {
+    if (in_array($host,['api.themoviedb.org','api.tmdb.org','mirror.example.org'],true)) {
+        if ($host === 'mirror.example.org' && ($ch->extra[CURLOPT_RESOLVE] ?? null) !== ['mirror.example.org:443:1.1.1.1']) {
+            throw new \Exception('Missing pinned address');
+        }
         if (!in_array('Authorization: Bearer test-token-only', $headers) && !str_contains($ch->url,'api_key='.str_repeat('c',32))) {
             $ch->status=401;
             return false;
